@@ -258,7 +258,9 @@ make_cert() {
 
 # The cores run as their own users "xray" / "sing-box" (as the official installers set them up); they must be able
 # to read our certificate. Also run after every Let's Encrypt renewal (acme.sh rewrites the files).
-CERT_PERMS='for u in xray sing-box; do if id "$u" >/dev/null 2>&1; then chgrp "$u" /etc/neonode/key.pem /etc/neonode/cert.pem; chmod 640 /etc/neonode/key.pem; fi; done'
+# 37.0: one group "neonode-tls" holds both core users — before 0.10 the key went to the last core user found, so a
+# machine with both cores left Xray unable to read it. The agent keeps this right on every poll as well.
+CERT_PERMS='getent group neonode-tls >/dev/null 2>&1 || groupadd -r neonode-tls 2>/dev/null || addgroup --system neonode-tls >/dev/null 2>&1; for u in xray sing-box; do id "$u" >/dev/null 2>&1 && usermod -aG neonode-tls "$u" 2>/dev/null; done; if getent group neonode-tls >/dev/null 2>&1; then chgrp neonode-tls /etc/neonode/key.pem /etc/neonode/cert.pem; chmod 640 /etc/neonode/key.pem; chmod 644 /etc/neonode/cert.pem; fi'
 
 sha256_of() {
   if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
